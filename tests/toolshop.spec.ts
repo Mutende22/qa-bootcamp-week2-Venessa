@@ -1,7 +1,7 @@
 
 import { test, expect } from '@playwright/test';
 //homepage title should be "Practice Software Testing - Toolshop - v5.0"
-test('should display the correct homepage title', async ({ page }) => {
+test('Display the correct homepage title', async ({ page }) => {
   await page.goto('https://practicesoftwaretesting.com/');
 
   await expect(page).toHaveTitle('Practice Software Testing - Toolshop - v5.0');
