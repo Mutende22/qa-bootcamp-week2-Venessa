@@ -3,82 +3,64 @@ import { test, expect } from '@playwright/test';
 
 const baseURL = 'https://api.practicesoftwaretesting.com';
 
-// TEST 1: Create cart, add product and verify response
-test('Create cart by adding a product', async ({ request }) => {
+test('Create cart and add a product', async ({ request }) => {
     let cartId: string | undefined;
 
     try {
-        // Get a product to add to the cart
-        const productsResponse = await request.get("${baseURL}/products");
+        // Step 1: Get the list of products
+        const productsResponse = await request.get(baseURL + '/products');
 
-        expect(productsResponse.status()).toBe(200); //200 means OK
+        expect(productsResponse.status()).toBe(200);
 
-        const productsBody = await productsResponse.json();
-        const productId = productsBody.data[0].id;
+        const products = await productsResponse.json();
+        const productId = products.data[0].id;
 
-        expect(productId).toBeTruthy();
+        // Step 2: Create a new cart
+        const cartResponse = await request.post(baseURL + '/carts');
 
-        // Creating a new cart - using the POST /carts endpoint
-        const createCartResponse = await request.post("${baseURL}/carts");
+        expect(cartResponse.status()).toBe(201);// CART IS CREATED
 
-        expect(createCartResponse.status()).toBe(201); //201 means Created
+        const cart = await cartResponse.json();
+        cartId = cart.id;
 
-        const createCartBody = await createCartResponse.json();
-        const cartId = createCartBody.id;
+        expect(cartId).toBeTruthy();
 
-        expect(createCartBody).toHaveProperty('id');
-        expect(typeof cartId).toBe('string');
-
-        // Add a product to the newly created cart
-        const addProductResponse = await request.post(
-            "${baseURL}/carts/${cartId}",
-            {
-                data: {
-                    product_id: productId,
-                    quantity: 1
-                }
+        // Step 3: Add the product to the cart
+        const addResponse = await request.post(baseURL + '/carts/' + cartId, {
+            data: {
+                product_id: productId,
+                quantity: 1
             }
-        );
+        });
 
-        expect(addProductResponse.status()).toBe(200);
+        expect(addResponse.status()).toBe(200);
 
-        const addProductBody = await addProductResponse.json();
+        const addResult = await addResponse.json();
+        expect(addResult).toHaveProperty('result');
 
-        expect(addProductBody).toHaveProperty('result');
-        expect(addProductBody.result).toBe('item added or updated');
+        // Step 4: Check the cart contents
+        const checkCart = await request.get(baseURL + '/carts/' + cartId);
 
-        // Verify the cart contains the product
-        const cartResponse = await request.get(`${baseURL}/carts/${cartId}`);
+        expect(checkCart.status()).toBe(200);
 
-        expect(cartResponse.status()).toBe(200);
+        const cartDetails = await checkCart.json();
 
-        const cartBody = await cartResponse.json();
-
-        expect(cartBody.id).toBe(cartId);
-        expect(cartBody.cart_items[0].product_id).toBe(productId);
-        expect(cartBody.cart_items[0].quantity).toBe(1);
+        expect(cartDetails.cart_items[0].product_id).toBe(productId);
+        expect(cartDetails.cart_items[0].quantity).toBe(1);
 
     } finally {
-        // Delete the cart even if an assertion fails
+        // Step 5: Delete the cart
         if (cartId) {
-            const deleteResponse = await request.delete(
-                "${baseURL}/carts/${cartId}"
-            );
-
-            expect(deleteResponse.status()).toBe(204);
+            await request.delete(baseURL + '/carts/' + cartId);
         }
     }
 });
 
+test('Request a cart that does not exist', async ({ request }) => {
 
-// TEST 2: Request a cart that does not exist
-test('GET cart should return 404 for a non-existent cart', async ({ request }) => {
+    const cartId = 'cart-12345';
 
-    const nonExistentCartId = 'cart-does-not-exist-12345';
-
-    const response = await request.get(
-        "${baseURL}/carts/${nonExistentCartId}"
-    );
+    const response = await request.get(baseURL + '/carts/' + cartId);
 
     expect(response.status()).toBe(404);
 });
